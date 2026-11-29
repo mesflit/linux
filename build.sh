@@ -88,7 +88,7 @@ build() {
   mkdir -p "$OUT"
   apt-get -qy install --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev \
     libdw-dev pahole rsync kmod cpio python3 dpkg-dev fakeroot zstd xz-utils lz4 gawk openssl \
-    rustc rust-src rustfmt bindgen patch \
+    rustc rust-src rustfmt bindgen patch debhelper gcc-x86-64-linux-gnu \
     ca-certificates sbsigntool >/dev/null
   echo "Building $KREL ($VERSION) on $DEBKREL ($DEBVER)"
 
@@ -122,7 +122,7 @@ build() {
     -cf - "${src##*/}" | xz -T0 -6 >"$OUT/linux-mesale-$VERSION.tar.xz"
 
   # How the kernel names itself: uname -v, /proc/version and crash reports.
-  export KBUILD_BUILD_USER=mesale KBUILD_BUILD_HOST=mesaleos DEBEMAIL=mesale@localhost DEBFULLNAME="Mesale OS"
+  export KBUILD_BUILD_USER=mesale KBUILD_BUILD_HOST=mesaleos DEBEMAIL=mesale@localhost DEBFULLNAME="Mesale OS" KDEB_CHANGELOG_DIST=stable
   export DISTRIBUTION_OFFICIAL_BUILD=1 DISTRIBUTOR="Mesale OS" DISTRIBUTION_VERSION="$VERSION"
   KBUILD_BUILD_VERSION_TIMESTAMP="Mesale OS $VERSION ($(date -u +%F))"
   export KBUILD_BUILD_VERSION_TIMESTAMP
