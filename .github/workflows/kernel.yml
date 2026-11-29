@@ -15,6 +15,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      GH_REPO: ${{ github.repository }} # gh also runs outside the checkout
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -56,8 +58,15 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG is already built. Raise RECIPE to rebuild the same base kernel."
             echo build=no >>"$GITHUB_OUTPUT"
+            # A build whose publishing failed is published from its release.
+            if gh release view apt --json assets -q '.assets[].name' 2>/dev/null | grep -qx "linux-image-mesale_${VERSION}_amd64.deb"; then
+              echo publish=no >>"$GITHUB_OUTPUT"
+            else
+              echo publish=yes >>"$GITHUB_OUTPUT"
+            fi
           else
             echo build=yes >>"$GITHUB_OUTPUT"
+            echo publish=yes >>"$GITHUB_OUTPUT"
           fi
 
       # The runner's /mnt disk has the room a full distribution configuration needs.
@@ -90,11 +99,16 @@ jobs:
 
       # One release, "apt", is the apt repository: the newest build and its signed index.
       - name: Apt repository
-        if: steps.kernel.outputs.build == 'yes'
+        if: steps.kernel.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          TAG: ${{ steps.kernel.outputs.TAG }}
         run: |
+          if [ ! -d /mnt/kernel/debs ]; then
+            sudo mkdir -p /mnt/kernel/debs && sudo chown "$USER" /mnt/kernel/debs
+            gh release download "$TAG" -p '*.deb' -D /mnt/kernel/debs
+          fi
           if [ -z "$APT_SIGNING_KEY" ]; then
             echo "::warning::APT_SIGNING_KEY is not set: the kernel is in the release, but not in the apt repository"
             exit 0
