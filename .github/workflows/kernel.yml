@@ -23,7 +23,13 @@ jobs:
         id: kernel
         env:
           GH_TOKEN: ${{ github.token }}
+          HAVE_KEYS: ${{ secrets.KERNEL_SIGNING_KEY != '' && secrets.KERNEL_SIGNING_CERT != '' && secrets.APT_SIGNING_KEY != '' }}
         run: |
+          # Releases are always signed: without the keys there is nothing to publish.
+          if [ "$HAVE_KEYS" != true ]; then
+            echo "::error::Set KERNEL_SIGNING_KEY, KERNEL_SIGNING_CERT and APT_SIGNING_KEY first (see AGENTS.md)"
+            exit 1
+          fi
           docker run --rm -v "$PWD:/src:ro" debian:trixie /src/build.sh version >kernel.env
           cat kernel.env | tee -a "$GITHUB_OUTPUT"
           . ./kernel.env
