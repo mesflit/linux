@@ -1,0 +1,91 @@
+name: Kernel
+on:
+  # Debian updates its backports kernel every few weeks: follow it the same day.
+  schedule:
+    - cron: "23 4 * * *"
+  push:
+    branches: [main]
+    paths: ["build.sh", "publish.sh", "RECIPE", "config/**", ".github/workflows/kernel.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: kernel
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which kernel
+        id: kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" debian:trixie /src/build.sh version >kernel.env
+          cat kernel.env | tee -a "$GITHUB_OUTPUT"
+          . ./kernel.env
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already built. Raise RECIPE to rebuild the same Debian kernel."
+            echo build=no >>"$GITHUB_OUTPUT"
+          else
+            echo build=yes >>"$GITHUB_OUTPUT"
+          fi
+
+      # The runner's /mnt disk has the room a full Debian configuration needs.
+      - name: Build
+        if: steps.kernel.outputs.build == 'yes'
+        env:
+          KERNEL_SIGNING_KEY: ${{ secrets.KERNEL_SIGNING_KEY }}
+          KERNEL_SIGNING_CERT: ${{ secrets.KERNEL_SIGNING_CERT }}
+        run: |
+          set -o pipefail
+          sudo mkdir -p /mnt/kernel/work
+          docker run --rm -e KERNEL_SIGNING_KEY -e KERNEL_SIGNING_CERT -e TMPDIR=/mnt/kernel/work \
+            -v "$PWD:/src:ro" -v /mnt/kernel:/mnt/kernel debian:trixie /src/build.sh build /mnt/kernel/debs 2>&1 |
+            tee build.log | grep -vE '^  [A-Z0-9_]+ +'
+
+      - name: Release
+        if: steps.kernel.outputs.build == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.kernel.outputs.TAG }}
+          KREL: ${{ steps.kernel.outputs.KREL }}
+          DEBVER: ${{ steps.kernel.outputs.DEBVER }}
+        run: |
+          printf 'Debian %s with Android binderfs built in.\n\nInstall on Mesale OS: `mesale-feature add mesale-kernel`\n' "$DEBVER" >notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Linux $KREL" --notes-file notes.md /mnt/kernel/debs/*
+
+      # One release, "apt", is the apt repository: the newest build and its signed index.
+      - name: Apt repository
+        if: steps.kernel.outputs.build == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::warning::APT_SIGNING_KEY is not set: the kernel is in the release, but not in the apt repository"
+            exit 0
+          fi
+          docker run --rm -e APT_SIGNING_KEY -v "$PWD:/src:ro" -v /mnt/kernel:/mnt/kernel debian:trixie /src/publish.sh /mnt/kernel/debs
+          retry() { for wait in 10 30 60 0; do "$@" && return; sleep "$wait"; done; return 1; }
+          gh release view apt >/dev/null 2>&1 ||
+            retry gh release create apt --latest=false --title "Apt repository" \
+              --notes "Mesale OS installs the kernel from here: https://github.com/mesflit/linux/releases/download/apt/"
+          cd /mnt/kernel/debs
+          # Packages first, the index last, then whatever the index no longer names.
+          retry gh release upload apt --clobber ./*.deb
+          retry gh release upload apt --clobber Packages Packages.gz Release InRelease Release.gpg
+          keep=" $(ls ./*.deb | xargs -n1 basename | tr '\n' ' ') Packages Packages.gz Release InRelease Release.gpg "
+          gh release view apt --json assets -q '.assets[].name' | while read -r name; do
+            [[ $keep == *" $name "* ]] || retry gh release delete-asset apt "$name" -y
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.kernel.outputs.build == 'yes'
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7

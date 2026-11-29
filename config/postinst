@@ -1,0 +1,19 @@
+#!/bin/sh
+# linux-image-mesale: with Secure Boot on, queue this kernel's signing certificate for MOK.
+set -e
+[ "$1" = configure ] || exit 0
+K=/usr/share/mesale-linux/mesale-kernel.der
+command -v mokutil >/dev/null 2>&1 || exit 0
+mokutil --sb-state 2>/dev/null | grep -q enabled || exit 0
+if [ ! -f "$K" ]; then
+  echo "Secure Boot is on, but this build of the Mesale kernel is not signed." >&2
+  echo "Start Debian's kernel from GRUB's Advanced options, or turn Secure Boot off." >&2
+  exit 0
+fi
+mokutil --test-key "$K" 2>/dev/null | grep -q 'already enrolled' && exit 0
+H=$(mktemp)
+mokutil --generate-hash=mesale >"$H"
+mokutil --import "$K" --hash-file "$H" || true
+rm -f "$H"
+echo "Secure Boot: at the next start choose Enroll MOK > Continue > Yes, password: mesale"
+exit 0
