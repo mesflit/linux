@@ -112,7 +112,7 @@ build() {
   { cat "$HERE/config/mesale.config"; echo 'CONFIG_LOCALVERSION="-mesale"'; } >"$WORK/mesale.config"
   scripts/kconfig/merge_config.sh -m .config "$WORK/mesale.config" >/dev/null
   make -s olddefconfig
-  for want in CONFIG_ANDROID_BINDER_IPC=y CONFIG_ANDROID_BINDERFS=y CONFIG_SCHED_BORE=y CONFIG_HZ=1000 CONFIG_PREEMPT=y; do
+  for want in CONFIG_ANDROID_BINDER_IPC=y CONFIG_ANDROID_BINDERFS=y CONFIG_IKCONFIG_PROC=y CONFIG_SCHED_BORE=y CONFIG_HZ=1000 CONFIG_PREEMPT=y; do
     grep -qx "$want" .config || { echo "$want did not stick." >&2; exit 1; }
   done
   [ "$(make -s kernelrelease)" = "$KREL" ] || { echo "Release is $(make -s kernelrelease), not $KREL." >&2; exit 1; }
