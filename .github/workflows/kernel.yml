@@ -19,6 +19,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A wrong key would only show after hours of building: check them first.
+      - name: Check the keys
+        env:
+          KERNEL_SIGNING_KEY: ${{ secrets.KERNEL_SIGNING_KEY }}
+          KERNEL_SIGNING_CERT: ${{ secrets.KERNEL_SIGNING_CERT }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          ok=1
+          fail() { echo "::error::$1 is not a complete key: paste the whole file, -----BEGIN and -----END lines included"; ok=0; }
+          printf '%s\n' "$KERNEL_SIGNING_KEY" | openssl pkey -noout 2>/dev/null || fail KERNEL_SIGNING_KEY
+          printf '%s\n' "$KERNEL_SIGNING_CERT" | openssl x509 -noout 2>/dev/null || fail KERNEL_SIGNING_CERT
+          if [ "$ok" = 1 ] && [ "$(printf '%s\n' "$KERNEL_SIGNING_KEY" | openssl pkey -pubout)" != "$(printf '%s\n' "$KERNEL_SIGNING_CERT" | openssl x509 -noout -pubkey)" ]; then
+            echo "::error::KERNEL_SIGNING_KEY and KERNEL_SIGNING_CERT do not belong together"; ok=0
+          fi
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import 2>/dev/null &&
+            echo test | gpg --batch --quiet --clearsign >/dev/null 2>&1 || fail APT_SIGNING_KEY
+          rm -rf "$GNUPGHOME"
+          [ "$ok" = 1 ] && echo "All three keys work."
+
       - name: Which kernel
         id: kernel
         env:
