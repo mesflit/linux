@@ -39,7 +39,8 @@ password `mesale`. A build without the key is not installed while Secure Boot is
 | `linux-headers-mesale` | Its headers, for DKMS drivers such as NVIDIA |
 | `linux-image-<release>`, `linux-headers-<release>` | One build, such as `7.3.4-mesale` |
 
-Mesale OS installs them from the `apt` release, signed with the Mesale OS archive key.
+Mesale OS installs them from the `apt` release, signed with the Mesale kernel archive key
+(`5EFB B91A ED8D C17E 5721  F99E E1B5 1DB1 78CE 85F6`).
 Every build also has its own release, with the configuration and the complete source.
 
 ## Source

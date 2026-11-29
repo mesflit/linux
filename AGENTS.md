@@ -14,8 +14,10 @@ Rules for people and coding agents.
   firelzrd/bore-scheduler (`patches/stable/`). The build stops when a patch does not apply.
 - Never commit keys. Secrets: `KERNEL_SIGNING_KEY` and `KERNEL_SIGNING_CERT` (Secure Boot,
   made once with `tools/create-signing-key.sh`; replacing them makes every user enroll
-  again) and `APT_SIGNING_KEY` (the Mesale OS archive key, the same secret as in
-  mesflit/mesaleos). Never create or replace them without being asked.
+  again) and `APT_SIGNING_KEY` (the kernel archive key; its public half is
+  `usr/share/keyrings/mesale-linux-archive.asc` in mesflit/mesaleos' mesale-base, and
+  replacing it breaks updates until mesale-base ships the new one). Never create or
+  replace them without being asked.
 
 | You want to | Edit |
 |---|---|

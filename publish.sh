@@ -1,8 +1,8 @@
 #!/bin/bash
 # Usage: publish.sh DIR
 # Runs as root in a debian:trixie container. Turns DIR, the .debs of one build, into a
-# flat apt repository signed with the Mesale OS archive key (APT_SIGNING_KEY), the key
-# Mesale OS already trusts (/usr/share/keyrings/mesale-archive.asc).
+# flat apt repository signed with the kernel archive key (APT_SIGNING_KEY), which
+# Mesale OS trusts through mesale-base (/usr/share/keyrings/mesale-linux-archive.asc).
 set -euo pipefail
 : "${APT_SIGNING_KEY:?}"
 [ $# = 1 ] || { sed -n 2p "$0"; exit 1; }
