@@ -1,6 +1,6 @@
 name: Kernel
 on:
-  # Debian updates its backports kernel every few weeks: follow it the same day.
+  # The base kernel in trixie-backports changes every few weeks: follow it the same day.
   schedule:
     - cron: "23 4 * * *"
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 concurrency:
   group: kernel
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -28,13 +28,13 @@ jobs:
           cat kernel.env | tee -a "$GITHUB_OUTPUT"
           . ./kernel.env
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "$TAG is already built. Raise RECIPE to rebuild the same Debian kernel."
+            echo "$TAG is already built. Raise RECIPE to rebuild the same base kernel."
             echo build=no >>"$GITHUB_OUTPUT"
           else
             echo build=yes >>"$GITHUB_OUTPUT"
           fi
 
-      # The runner's /mnt disk has the room a full Debian configuration needs.
+      # The runner's /mnt disk has the room a full distribution configuration needs.
       - name: Build
         if: steps.kernel.outputs.build == 'yes'
         env:
@@ -53,10 +53,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.kernel.outputs.TAG }}
           KREL: ${{ steps.kernel.outputs.KREL }}
-          DEBVER: ${{ steps.kernel.outputs.DEBVER }}
+          VERSION: ${{ steps.kernel.outputs.VERSION }}
         run: |
-          printf 'Debian %s with Android binderfs built in.\n\nInstall on Mesale OS: `mesale-feature add mesale-kernel`\n' "$DEBVER" >notes.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "Linux $KREL" --notes-file notes.md /mnt/kernel/debs/*
+          {
+            echo "Linux $KREL for Mesale OS: BORE scheduler, 1000 Hz, full preemption, NTSYNC, BBR and Android binderfs."
+            echo
+            echo 'Install on Mesale OS: `mesale-feature add mesale-kernel`. The complete source is `linux-mesale-'"$VERSION"'.tar.xz`.'
+          } >notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Mesale kernel $VERSION" --notes-file notes.md /mnt/kernel/debs/*
 
       # One release, "apt", is the apt repository: the newest build and its signed index.
       - name: Apt repository
