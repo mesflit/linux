@@ -1,10 +1,10 @@
 #!/bin/bash
 # Usage: build.sh version | build.sh build OUT
-# Runs as root in a debian:trixie container (see .github/workflows/kernel.yml).
+# Runs as root in a debian:sid container (see .github/workflows/kernel.yml).
 #   version  prints which kernel would be built, as shell variables
 #   build    builds it into OUT: linux-image, linux-headers, the -mesale meta packages
 #            and the complete source
-# The base is the kernel Mesale OS runs, from trixie-backports, with its patches and
+# The base is the kernel Mesale OS runs, from Debian sid, with its patches and
 # configuration; patches/<series>/ and config/mesale.config come on top.
 # Optional environment: KERNEL_SIGNING_KEY and KERNEL_SIGNING_CERT (PEM) sign the kernel
 # for Secure Boot; users enroll the certificate with MOK.
@@ -14,10 +14,11 @@ RECIPE=$(cat "$HERE/RECIPE")
 export DEBIAN_FRONTEND=noninteractive
 
 setup_apt() {
-  cat >/etc/apt/sources.list.d/backports.sources <<'EOF'
+  # Replaces the image's own list, which has no deb-src.
+  cat >/etc/apt/sources.list.d/debian.sources <<'EOF'
 Types: deb deb-src
 URIs: http://deb.debian.org/debian
-Suites: trixie-backports
+Suites: sid
 Components: main
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
@@ -27,15 +28,15 @@ EOF
 # The newest base kernel: linux-image-amd64 depends on exactly one image package.
 detect() {
   local line
-  line=$(apt-cache show --no-all-versions -t trixie-backports linux-image-amd64 |
+  line=$(apt-cache show --no-all-versions linux-image-amd64 |
     sed -n 's/^Depends: .*\(linux-image-[^ ,]*-amd64\) (= \([^)]*\)).*/\1 \2/p')
-  [ -n "$line" ] || { echo "Cannot find the base kernel in trixie-backports." >&2; exit 1; }
+  [ -n "$line" ] || { echo "Cannot find the base kernel in sid." >&2; exit 1; }
   DEBKREL=${line%% *}
   DEBKREL=${DEBKREL#linux-image-}
   DEBVER=${line#* }
   BASE=${DEBVER%%-*}
   local revision=${DEBVER#*-}
-  KREL=$BASE-mesale # sorts after the base kernel's +deb13-amd64, so GRUB starts it
+  KREL=$BASE-mesale # sorts after the base kernel's +deb14-amd64, so GRUB starts it
   # Rises with RECIPE and with every new revision of the same base kernel.
   VERSION=$BASE-$RECIPE.${revision%%[!0-9]*}
 }
@@ -122,7 +123,7 @@ build() {
     -cf - "${src##*/}" | xz -T0 -6 >"$OUT/linux-mesale-$VERSION.tar.xz"
 
   # How the kernel names itself: uname -v, /proc/version and crash reports.
-  export KBUILD_BUILD_USER=mesale KBUILD_BUILD_HOST=mesaleos DEBEMAIL=mesale@localhost DEBFULLNAME="Mesale OS" KDEB_CHANGELOG_DIST=stable
+  export KBUILD_BUILD_USER=mesale KBUILD_BUILD_HOST=mesaleos DEBEMAIL=mesale@localhost DEBFULLNAME="Mesale OS" KDEB_CHANGELOG_DIST=unstable
   export DISTRIBUTION_OFFICIAL_BUILD=1 DISTRIBUTOR="Mesale OS" DISTRIBUTION_VERSION="$VERSION"
   KBUILD_BUILD_VERSION_TIMESTAMP="Mesale OS $VERSION ($(date -u +%F))"
   export KBUILD_BUILD_VERSION_TIMESTAMP

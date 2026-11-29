@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: publish.sh DIR
-# Runs as root in a debian:trixie container. Turns DIR, the .debs of one build, into a
+# Runs as root in a debian:sid container. Turns DIR, the .debs of one build, into a
 # flat apt repository signed with the kernel archive key (APT_SIGNING_KEY), which
 # Mesale OS trusts through mesale-base (/usr/share/keyrings/mesale-linux-archive.asc).
 set -euo pipefail

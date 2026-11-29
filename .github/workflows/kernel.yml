@@ -1,6 +1,6 @@
 name: Kernel
 on:
-  # The base kernel in trixie-backports changes every few weeks: follow it the same day.
+  # The base kernel in sid changes often: follow it the same day.
   schedule:
     - cron: "23 4 * * *"
   push:
@@ -52,7 +52,7 @@ jobs:
             echo "::error::Set KERNEL_SIGNING_KEY, KERNEL_SIGNING_CERT and APT_SIGNING_KEY first (see AGENTS.md)"
             exit 1
           fi
-          docker run --rm -v "$PWD:/src:ro" debian:trixie /src/build.sh version >kernel.env
+          docker run --rm -v "$PWD:/src:ro" debian:sid /src/build.sh version >kernel.env
           cat kernel.env | tee -a "$GITHUB_OUTPUT"
           . ./kernel.env
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -79,7 +79,7 @@ jobs:
           set -o pipefail
           sudo mkdir -p /mnt/kernel/work
           docker run --rm -e KERNEL_SIGNING_KEY -e KERNEL_SIGNING_CERT -e TMPDIR=/mnt/kernel/work \
-            -v "$PWD:/src:ro" -v /mnt/kernel:/mnt/kernel debian:trixie /src/build.sh build /mnt/kernel/debs 2>&1 |
+            -v "$PWD:/src:ro" -v /mnt/kernel:/mnt/kernel debian:sid /src/build.sh build /mnt/kernel/debs 2>&1 |
             tee build.log | grep -vE '^  [A-Z0-9_]+ +'
 
       - name: Release
@@ -113,7 +113,7 @@ jobs:
             echo "::warning::APT_SIGNING_KEY is not set: the kernel is in the release, but not in the apt repository"
             exit 0
           fi
-          docker run --rm -e APT_SIGNING_KEY -v "$PWD:/src:ro" -v /mnt/kernel:/mnt/kernel debian:trixie /src/publish.sh /mnt/kernel/debs
+          docker run --rm -e APT_SIGNING_KEY -v "$PWD:/src:ro" -v /mnt/kernel:/mnt/kernel debian:sid /src/publish.sh /mnt/kernel/debs
           retry() { for wait in 10 30 60 0; do "$@" && return; sleep "$wait"; done; return 1; }
           gh release view apt >/dev/null 2>&1 ||
             retry gh release create apt --latest=false --title "Apt repository" \

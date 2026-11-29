@@ -45,5 +45,5 @@ Every build also has its own release, with the configuration and the complete so
 
 ## Source
 
-Each build starts from the kernel source and configuration in Debian trixie-backports,
+Each build starts from the kernel source and configuration in Debian sid,
 which Mesale OS is built on, and adds the changes above. The GPL-2.0 applies.

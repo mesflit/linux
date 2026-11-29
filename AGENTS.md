@@ -4,8 +4,8 @@ Rules for people and coding agents.
 
 - Everything is in English: code, comments, file names, commits.
 - Do not build the kernel locally. Push to `main`; GitHub Actions builds, releases and
-  publishes it. `build.sh version` (in `debian:trixie`) shows what would be built.
-- The base is the trixie-backports kernel Mesale OS runs, with its patches. Every change
+  publishes it. `build.sh version` (in `debian:sid`) shows what would be built.
+- The base is the Debian sid kernel Mesale OS runs, with its patches. Every change
   on top lives in `config/mesale.config` or `patches/<series>/`, each with its reason.
 - Names carry only Mesale: release `7.3.4-mesale`, version `7.3.4-<RECIPE>.<base revision>`,
   `Mesale OS` in `uname -v`. Raise `RECIPE` when a change here should rebuild the same
