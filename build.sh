@@ -116,6 +116,7 @@ build() {
   for want in CONFIG_ANDROID_BINDER_IPC=y CONFIG_ANDROID_BINDERFS=y CONFIG_IKCONFIG_PROC=y CONFIG_SCHED_BORE=y CONFIG_HZ=1000 CONFIG_PREEMPT=y; do
     grep -qx "$want" .config || { echo "$want did not stick." >&2; exit 1; }
   done
+  grep -qx '# CONFIG_RFKILL_INPUT is not set' .config || { echo "CONFIG_RFKILL_INPUT is still set." >&2; exit 1; }
   [ "$(make -s kernelrelease)" = "$KREL" ] || { echo "Release is $(make -s kernelrelease), not $KREL." >&2; exit 1; }
   cp .config "$OUT/config-$KREL"
   # The complete source of what is built, for the GPL and for anyone who wants it.
